@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { CheckCircle2, ChevronDown, MessageCircle, Paperclip, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, Download, Loader2, MessageCircle, Paperclip, Trash2 } from "lucide-react";
 import LoadingSpinner from "../../components/LoadingSpinner";
-import { get } from "../../lib/api";
+import { apiDownload, get } from "../../lib/api";
 import {
   fetchTraject,
   deleteCustomerEvidence,
@@ -33,6 +33,21 @@ const CustomerPlanning = () => {
   const [customerUploads, setCustomerUploads] = useState([]);
   const [uploadsError, setUploadsError] = useState(null);
   const [downloadInProgress, setDownloadInProgress] = useState(null);
+  const [zipDownloading, setZipDownloading] = useState(false);
+  const [zipError, setZipError] = useState(null);
+
+  // Download every uploaded file as one zip (built by the backend from the candidate's own uploads).
+  const handleDownloadAll = async () => {
+    setZipError(null);
+    setZipDownloading(true);
+    try {
+      await apiDownload("/customer/portfolio/download", "portfolio.zip");
+    } catch (err) {
+      setZipError(err?.message || "Downloaden is niet gelukt. Probeer het later opnieuw.");
+    } finally {
+      setZipDownloading(false);
+    }
+  };
   const [unlinkingUploadId, setUnlinkingUploadId] = useState(null);
   const [deletingUploadId, setDeletingUploadId] = useState(null);
   const [uploadNames, setUploadNames] = useState({});
@@ -549,7 +564,25 @@ const CustomerPlanning = () => {
       ) : null}
       <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
         
-        <h1 className="mt-2 text-3xl font-semibold text-slate-900">Portfolio {participantName}</h1>
+        <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <h1 className="text-3xl font-semibold text-slate-900">Portfolio {participantName}</h1>
+          {customerUploads.length > 0 ? (
+            <div className="flex flex-col items-start gap-1 sm:items-end">
+              {/* No <span>/text-sm inside: .planning-page forces those to black text */}
+              <button
+                type="button"
+                onClick={handleDownloadAll}
+                disabled={zipDownloading}
+                className="inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-[14px] font-semibold text-white shadow-xs transition hover:bg-brand-500 disabled:cursor-wait disabled:opacity-70"
+                title="Download al je geüploade bestanden in één zip-bestand"
+              >
+                {zipDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {zipDownloading ? "Zip wordt gemaakt..." : `Download alles (${customerUploads.length})`}
+              </button>
+              {zipError ? <div className="text-[13px] text-red-600">{zipError}</div> : null}
+            </div>
+          ) : null}
+        </div>
         <div className="mt-3 max-w-3xl space-y-4 text-sm text-slate-500">
           
           <p>Beste kandidaat,</p>

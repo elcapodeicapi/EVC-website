@@ -89,6 +89,41 @@ export async function apiFetch(path, opts = {}) {
   return data;
 }
 
+// Download a file (e.g. a zip) from the API and let the browser save it.
+export async function apiDownload(path, fallbackFileName = "download") {
+  const send = async (forceRefresh) => {
+    const bearer = await getBearerToken({ forceRefresh });
+    return fetch(`${API_BASE}${path}`, { headers: bearer ? { Authorization: bearer } : {} });
+  };
+  let res = await send(false);
+  if (res.status === 401 || res.status === 403) res = await send(true);
+  if (!res.ok) {
+    let message = res.statusText || "Download mislukt";
+    try {
+      const data = await res.json();
+      if (data?.error) message = data.error;
+    } catch {
+      // not JSON
+    }
+    const error = new Error(message);
+    error.status = res.status;
+    throw error;
+  }
+  const disposition = res.headers.get("content-disposition") || "";
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const fileName = match ? match[1] : fallbackFileName;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return fileName;
+}
+
 export const get = (path, headers) => apiFetch(path, { method: "GET", headers });
 export const post = (path, body, headers) => apiFetch(path, { method: "POST", body, headers });
 export const put = (path, body, headers) => apiFetch(path, { method: "PUT", body, headers });
